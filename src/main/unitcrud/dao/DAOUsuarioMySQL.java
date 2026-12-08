@@ -3,16 +3,33 @@ public class DAOUsuarioMySQL implements IDAOUsuario {
     private Connection connection;
 
     public DAOUsuarioMySQL() {
-
         try {
-            // Establish the driver connector
             Class.forName("com.mysql.cj.jdbc.Driver");
-            // Set the URI for connecting the MySql database
-            connection = DriverManager.getConnection("jdbc:mysql://localhost:3307/calidadSoftware2024", "root",
-                    "123456");
+            connection = DriverManager.getConnection(
+                    setting("db.url", "DB_URL"),
+                    setting("db.user", "DB_USER"),
+                    setting("db.password", "DB_PASSWORD"));
         } catch (Exception e) {
-            System.out.println(e);
+            throw new RuntimeException("Error al conectar con la base de datos MySQL", e);
         }
+    }
+
+    private static String setting(String property, String environmentVariable) {
+        String value = System.getProperty(property);
+        if (value == null || value.trim().isEmpty()) {
+            value = System.getenv(environmentVariable);
+        }
+        if (value == null || value.trim().isEmpty()) {
+            throw new IllegalStateException("Configure " + property + " o " + environmentVariable);
+        }
+        return value;
+    }
+
+    public DAOUsuarioMySQL(Connection connection) {
+        if (connection == null) {
+            throw new IllegalArgumentException("La conexión no puede ser null");
+        }
+        this.connection = connection;
     }
 
     // -------------------------------------------------------

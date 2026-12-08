@@ -16,6 +16,13 @@ public class Usuario {
         this.password = password;
     }
 
+    public Usuario(String nombre, String email, String password, int id) {
+        this.nombre = nombre;
+        this.email = email;
+        this.password = password;
+        this.id = id;
+    }
+
     public String getNombre() {
         return nombre;
     }

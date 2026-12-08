@@ -313,6 +313,24 @@ public class UsuarioServicioTest {
         }
 
         @Test
+        @DisplayName("Retorna una lista no nula cuando el DAO encuentra usuarios")
+        void findAllUsers_DaoRetornaUsuarios_RetornaListaNoNula() {
+            // Arrange
+            List<Usuario> usuariosEsperados = new ArrayList<>();
+            usuariosEsperados.add(new Usuario("Usuario", "usuario@correo.com", "password123"));
+            when(dao.findAll()).thenReturn(usuariosEsperados);
+
+            // Act
+            List<Usuario> resultado = usuarioServicio.findAllUsers();
+
+            // Assert
+            assertNotNull(resultado, "La lista no debe ser null cuando el DAO encuentra usuarios");
+            assertSame(usuariosEsperados, resultado);
+            assertEquals(1, resultado.size());
+            verify(dao, times(1)).findAll();
+        }
+
+        @Test
         @DisplayName("Camino feliz: Base de datos vacía retorna lista vacía (no null)")
         void findAllUsers_SinUsuariosEnBD_RetornaListaVacia() {
             // Arrange: BD vacía

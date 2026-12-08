@@ -4,21 +4,19 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.sql.Connection;
 import java.sql.DriverManager;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
-import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
+import org.dbunit.Assertion;
 import org.dbunit.DatabaseTestCase;
 import org.dbunit.database.DatabaseConnection;
 import org.dbunit.database.IDatabaseConnection;
 import org.dbunit.dataset.IDataSet;
 import org.dbunit.dataset.ITable;
 import org.dbunit.dataset.xml.FlatXmlDataSetBuilder;
+import org.dbunit.dataset.xml.XmlDataSet;
 
-import com.fca.desarrollo.unitarias.unitcrud.dao.IDAOUsuario;
+import com.fca.desarrollo.unitarias.unitcrud.dao.DAOUsuarioMySQL;
 import com.fca.desarrollo.unitarias.unitcrud.dao.modelo.Usuario;
 import com.fca.desarrollo.unitarias.unitcrud.servicio.UsuarioServicio;
 
@@ -46,13 +44,16 @@ public class UsuarioServicioIT extends DatabaseTestCase {
     protected void setUp() throws Exception {
         super.setUp();
         jdbcConnection = openConnection();
-        servicio = new UsuarioServicio(new JdbcUsuarioDao(jdbcConnection));
+        try (java.sql.Statement st = jdbcConnection.createStatement()) {
+            st.execute("ALTER TABLE Usuario AUTO_INCREMENT = 1");
+        }
+        servicio = new UsuarioServicio(new DAOUsuarioMySQL(jdbcConnection));
     }
 
     @Override
     protected void tearDown() throws Exception {
         try {
-            if (jdbcConnection != null) {
+            if (jdbcConnection != null && !jdbcConnection.isClosed()) {
                 jdbcConnection.close();
             }
         } finally {
@@ -70,18 +71,20 @@ public class UsuarioServicioIT extends DatabaseTestCase {
         assertEquals(1, usuarios.getRowCount());
         assertEquals("Ana Pérez", usuarios.getValue(0, "nombre"));
         assertEquals("ana@correo.com", usuarios.getValue(0, "email"));
+        assertDatabaseMatchesXml("/expected/usuarios-despues-de-crear.xml");
     }
 
     public void testActualizarUsuarioExistentePersisteLosCambios() throws Exception {
         Usuario actualizado = servicio.updateUser(
-                new Usuario("Nombre actualizado", "inicial@correo.com", "newpass123", 1));
+                new Usuario("Usuario inicial", "inicial@correo.com", "newpass123", 1));
 
-        assertEquals("Nombre actualizado", actualizado.getNombre());
+        assertEquals("Usuario inicial", actualizado.getNombre());
         assertEquals("newpass123", actualizado.getPassword());
         ITable usuarios = queryTable("SELECT id, nombre, email, password FROM Usuario WHERE id = 1");
         assertEquals(1, usuarios.getRowCount());
-        assertEquals("Nombre actualizado", usuarios.getValue(0, "nombre"));
+        assertEquals("Usuario inicial", usuarios.getValue(0, "nombre"));
         assertEquals("newpass123", usuarios.getValue(0, "password"));
+        assertDatabaseMatchesXml("/expected/usuario-password-actualizado.xml");
     }
 
     public void testCrearUsuarioConEmailInvalidoNoPersiste() throws Exception {
@@ -89,6 +92,7 @@ public class UsuarioServicioIT extends DatabaseTestCase {
 
         assertNull(resultado);
         assertEquals(1, queryTable("SELECT id FROM Usuario").getRowCount());
+        assertDatabaseMatchesXml("/expected/usuario-inicial.xml");
     }
 
     public void testActualizarUsuarioInexistenteLanzaExcepcion() throws Exception {
@@ -99,6 +103,71 @@ public class UsuarioServicioIT extends DatabaseTestCase {
             assertTrue(expected.getMessage().contains("999"));
         }
         assertEquals(1, queryTable("SELECT id FROM Usuario").getRowCount());
+        assertDatabaseMatchesXml("/expected/usuario-inicial.xml");
+    }
+
+    public void testCrearUsuarioConEmailDuplicadoNoPersiste() throws Exception {
+        Usuario resultado = servicio.createUser("Otro Nombre", "inicial@correo.com", "password123");
+
+        assertNotNull(resultado);
+        assertEquals(1, resultado.getId());
+        assertEquals(1, queryTable("SELECT id FROM Usuario").getRowCount());
+        assertDatabaseMatchesXml("/expected/usuario-inicial.xml");
+    }
+
+    public void testEliminarUsuarioExistenteLoBorraDeLaBaseDeDatos() throws Exception {
+        boolean eliminado = servicio.deleteUser(1);
+
+        assertTrue(eliminado);
+        assertEquals(0, queryTable("SELECT id FROM Usuario WHERE id = 1").getRowCount());
+        assertDatabaseMatchesXml("/expected/usuarios-vacios.xml");
+    }
+
+    public void testEliminarUsuarioInexistenteNoModificaLaBaseDeDatos() throws Exception {
+        boolean eliminado = servicio.deleteUser(999);
+
+        assertFalse(eliminado);
+        assertEquals(1, queryTable("SELECT id FROM Usuario").getRowCount());
+        assertDatabaseMatchesXml("/expected/usuario-inicial.xml");
+    }
+
+    public void testBuscarUsuarioPorEmailExistente() throws Exception {
+        Usuario encontrado = servicio.findUserByEmail("inicial@correo.com");
+
+        assertNotNull(encontrado);
+        assertEquals("Usuario inicial", encontrado.getNombre());
+        assertUsuariosCoincidenConXml(Collections.singletonList(encontrado), "/expected/usuario-inicial.xml");
+        assertDatabaseMatchesXml("/expected/usuario-inicial.xml");
+    }
+
+    public void testBuscarUsuarioPorEmailInexistente() throws Exception {
+        Usuario encontrado = servicio.findUserByEmail("no-existe@correo.com");
+
+        assertNull(encontrado);
+        assertUsuariosCoincidenConXml(Collections.<Usuario>emptyList(), "/expected/usuarios-vacios.xml");
+        assertDatabaseMatchesXml("/expected/usuario-inicial.xml");
+    }
+
+    public void testBuscarTodosRetornaUsuarios() throws Exception {
+        List<Usuario> usuarios = servicio.findAllUsers();
+
+        assertNotNull(usuarios);
+        assertEquals(1, usuarios.size());
+        assertUsuariosCoincidenConXml(usuarios, "/expected/usuario-inicial.xml");
+        assertDatabaseMatchesXml("/expected/usuario-inicial.xml");
+    }
+
+    public void testBuscarTodosSinUsuariosRetornaListaVacia() throws Exception {
+        try (java.sql.Statement statement = jdbcConnection.createStatement()) {
+            statement.executeUpdate("DELETE FROM Usuario");
+        }
+
+        List<Usuario> usuarios = servicio.findAllUsers();
+
+        assertNotNull(usuarios);
+        assertTrue(usuarios.isEmpty());
+        assertUsuariosCoincidenConXml(usuarios, "/expected/usuarios-vacios.xml");
+        assertDatabaseMatchesXml("/expected/usuarios-vacios.xml");
     }
 
     private Connection openConnection() throws Exception {
@@ -125,125 +194,32 @@ public class UsuarioServicioIT extends DatabaseTestCase {
         return new DatabaseConnection(jdbcConnection).createQueryTable("Usuario", sql);
     }
 
-    private static final class JdbcUsuarioDao implements IDAOUsuario {
-
-        private final Connection connection;
-
-        private JdbcUsuarioDao(Connection connection) {
-            this.connection = connection;
-        }
-
-        @Override
-        public Usuario findUserByEmail(String email) {
-            return findOne("SELECT id, nombre, email, password FROM Usuario WHERE email = ?", email);
-        }
-
-        @Override
-        public Usuario findUserEmail(String email) {
-            return findUserByEmail(email);
-        }
-
-        @Override
-        public Usuario findByUserName(String name) {
-            return findOne("SELECT id, nombre, email, password FROM Usuario WHERE nombre = ?", name);
-        }
-
-        @Override
-        public int save(Usuario usuario) {
-            String sql = "INSERT INTO Usuario (nombre, email, password) VALUES (?, ?, ?)";
-            try (PreparedStatement statement = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
-                statement.setString(1, usuario.getNombre());
-                statement.setString(2, usuario.getEmail());
-                statement.setString(3, usuario.getPassword());
-                statement.executeUpdate();
-                try (ResultSet keys = statement.getGeneratedKeys()) {
-                    if (keys.next()) {
-                        return keys.getInt(1);
-                    }
-                    throw new IllegalStateException("La base de datos no generó un id para el usuario");
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("No se pudo guardar el usuario", e);
+    private IDataSet loadExpectedXml(String resourcePath) throws Exception {
+        try (InputStream expectedXml = getClass().getResourceAsStream(resourcePath)) {
+            if (expectedXml == null) {
+                throw new IOException("No se encontró el XML esperado: " + resourcePath);
             }
+            return new XmlDataSet(expectedXml);
         }
+    }
 
-        @Override
-        public List<Usuario> findAll() {
-            List<Usuario> usuarios = new ArrayList<>();
-            String sql = "SELECT id, nombre, email, password FROM Usuario";
-            try (Statement statement = connection.createStatement();
-                    ResultSet resultSet = statement.executeQuery(sql)) {
-                while (resultSet.next()) {
-                    usuarios.add(map(resultSet));
-                }
-                return usuarios;
-            } catch (SQLException e) {
-                throw new IllegalStateException("No se pudieron consultar los usuarios", e);
-            }
-        }
+    private void assertDatabaseMatchesXml(String resourcePath) throws Exception {
+        ITable expected = loadExpectedXml(resourcePath).getTable("Usuario");
+        ITable actual = queryTable("SELECT id, nombre, email, password FROM Usuario ORDER BY id");
+        Assertion.assertEquals(expected, actual);
+    }
 
-        @Override
-        public Usuario findById(int id) {
-            return findOne("SELECT id, nombre, email, password FROM Usuario WHERE id = ?", id);
-        }
+    private void assertUsuariosCoincidenConXml(List<Usuario> usuarios, String resourcePath) throws Exception {
+        ITable expected = loadExpectedXml(resourcePath).getTable("Usuario");
+        assertEquals("La cantidad de usuarios debe coincidir con el XML",
+                expected.getRowCount(), usuarios.size());
 
-        @Override
-        public boolean delateById(int id) {
-            return deleteById(id);
-        }
-
-        @Override
-        public boolean deleteById(int id) {
-            try (PreparedStatement statement = connection.prepareStatement("DELETE FROM Usuario WHERE id = ?")) {
-                statement.setInt(1, id);
-                return statement.executeUpdate() > 0;
-            } catch (SQLException e) {
-                throw new IllegalStateException("No se pudo eliminar el usuario", e);
-            }
-        }
-
-        @Override
-        public Usuario update(Usuario usuario) {
-            String sql = "UPDATE Usuario SET nombre = ?, password = ? WHERE id = ?";
-            try (PreparedStatement statement = connection.prepareStatement(sql)) {
-                statement.setString(1, usuario.getNombre());
-                statement.setString(2, usuario.getPassword());
-                statement.setInt(3, usuario.getId());
-                statement.executeUpdate();
-                return findById(usuario.getId());
-            } catch (SQLException e) {
-                throw new IllegalStateException("No se pudo actualizar el usuario", e);
-            }
-        }
-
-        private Usuario findOne(String sql, String value) {
-            try (PreparedStatement statement = connection.prepareStatement(sql)) {
-                statement.setString(1, value);
-                try (ResultSet resultSet = statement.executeQuery()) {
-                    return resultSet.next() ? map(resultSet) : null;
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("No se pudo consultar el usuario", e);
-            }
-        }
-
-        private Usuario findOne(String sql, int value) {
-            try (PreparedStatement statement = connection.prepareStatement(sql)) {
-                statement.setInt(1, value);
-                try (ResultSet resultSet = statement.executeQuery()) {
-                    return resultSet.next() ? map(resultSet) : null;
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("No se pudo consultar el usuario", e);
-            }
-        }
-
-        private Usuario map(ResultSet resultSet) throws SQLException {
-            return new Usuario(
-                    resultSet.getString("nombre"),
-                    resultSet.getString("email"),
-                    resultSet.getString("password"),
-                    resultSet.getInt("id"));
+        for (int row = 0; row < usuarios.size(); row++) {
+            Usuario usuario = usuarios.get(row);
+            assertEquals(String.valueOf(expected.getValue(row, "id")), String.valueOf(usuario.getId()));
+            assertEquals(expected.getValue(row, "nombre"), usuario.getNombre());
+            assertEquals(expected.getValue(row, "email"), usuario.getEmail());
+            assertEquals(expected.getValue(row, "password"), usuario.getPassword());
         }
     }
 }

@@ -50,6 +50,44 @@
     <version>5.24.0</version>
     <scope>test</scope>
 </dependency>
+
+<!-- JUnit 4 + Vintage Engine para ejecutar DBTestCase (DBUnit) sobre JUnit Platform -->
+<dependency>
+    <groupId>junit</groupId>
+    <artifactId>junit</artifactId>
+    <version>4.13.2</version>
+    <scope>test</scope>
+</dependency>
+
+<dependency>
+    <groupId>org.junit.vintage</groupId>
+    <artifactId>junit-vintage-engine</artifactId>
+    <version>6.0.3</version>
+    <scope>test</scope>
+</dependency>
+
+<!-- DBUnit para pruebas de integración con base de datos -->
+<dependency>
+    <groupId>org.dbunit</groupId>
+    <artifactId>dbunit</artifactId>
+    <version>2.7.3</version>
+    <scope>test</scope>
+</dependency>
+
+<!-- Driver JDBC de MySQL para DAOUsuarioMySQL -->
+<dependency>
+    <groupId>com.mysql</groupId>
+    <artifactId>mysql-connector-j</artifactId>
+    <version>8.4.0</version>
+</dependency>
+
+<!-- Selenium Java 4.54.0 para pruebas funcionales -->
+<dependency>
+    <groupId>org.seleniumhq.selenium</groupId>
+    <artifactId>selenium-java</artifactId>
+    <version>4.54.0</version>
+    <scope>test</scope>
+</dependency>
   </dependencies>
 
   <build>
