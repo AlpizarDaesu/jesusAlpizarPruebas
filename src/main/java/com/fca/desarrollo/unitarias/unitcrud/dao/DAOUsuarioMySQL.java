@@ -18,24 +18,11 @@ public class DAOUsuarioMySQL implements IDAOUsuario {
     public DAOUsuarioMySQL() {
         try {
             Class.forName("com.mysql.cj.jdbc.Driver");
-            connection = DriverManager.getConnection(
-                    setting("db.url", "DB_URL"),
-                    setting("db.user", "DB_USER"),
-                    setting("db.password", "DB_PASSWORD"));
+            connection = DriverManager.getConnection("jdbc:mysql://localhost:3307/calidadSoftware2024", "root",
+                    "123456");
         } catch (Exception e) {
             throw new RuntimeException("Error al conectar con la base de datos MySQL", e);
         }
-    }
-
-    private static String setting(String property, String environmentVariable) {
-        String value = System.getProperty(property);
-        if (value == null || value.trim().isEmpty()) {
-            value = System.getenv(environmentVariable);
-        }
-        if (value == null || value.trim().isEmpty()) {
-            throw new IllegalStateException("Configure " + property + " o " + environmentVariable);
-        }
-        return value;
     }
 
     public DAOUsuarioMySQL(Connection connection) {

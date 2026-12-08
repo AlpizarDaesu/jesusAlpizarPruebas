@@ -171,23 +171,8 @@ public class UsuarioServicioIT extends DatabaseTestCase {
     }
 
     private Connection openConnection() throws Exception {
-        String url = setting("db.url", "DB_URL");
-        String user = setting("db.user", "DB_USER");
-        String password = setting("db.password", "DB_PASSWORD");
         Class.forName("com.mysql.cj.jdbc.Driver");
-        return DriverManager.getConnection(url, user, password);
-    }
-
-    private String setting(String property, String environmentVariable) {
-        String value = System.getProperty(property);
-        if (value == null || value.trim().isEmpty()) {
-            value = System.getenv(environmentVariable);
-        }
-        if (value == null || value.trim().isEmpty()) {
-            throw new IllegalStateException("Configure " + property + " o " + environmentVariable
-                    + " para ejecutar las pruebas de integración");
-        }
-        return value;
+        return DriverManager.getConnection("jdbc:mysql://localhost:3307/calidadSoftware2024", "root", "123456");
     }
 
     private ITable queryTable(String sql) throws Exception {
