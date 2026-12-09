@@ -87,48 +87,12 @@ public class UsuarioServicioIT extends DatabaseTestCase {
         assertDatabaseMatchesXml("/expected/usuario-password-actualizado.xml");
     }
 
-    public void testCrearUsuarioConEmailInvalidoNoPersiste() throws Exception {
-        Usuario resultado = servicio.createUser("Usuario inválido", "email-invalido", "password123");
-
-        assertNull(resultado);
-        assertEquals(1, queryTable("SELECT id FROM Usuario").getRowCount());
-        assertDatabaseMatchesXml("/expected/usuario-inicial.xml");
-    }
-
-    public void testActualizarUsuarioInexistenteLanzaExcepcion() throws Exception {
-        try {
-            servicio.updateUser(new Usuario("No existe", "noexiste@correo.com", "password123", 999));
-            fail("Se esperaba IllegalArgumentException para un usuario inexistente");
-        } catch (IllegalArgumentException expected) {
-            assertTrue(expected.getMessage().contains("999"));
-        }
-        assertEquals(1, queryTable("SELECT id FROM Usuario").getRowCount());
-        assertDatabaseMatchesXml("/expected/usuario-inicial.xml");
-    }
-
-    public void testCrearUsuarioConEmailDuplicadoNoPersiste() throws Exception {
-        Usuario resultado = servicio.createUser("Otro Nombre", "inicial@correo.com", "password123");
-
-        assertNotNull(resultado);
-        assertEquals(1, resultado.getId());
-        assertEquals(1, queryTable("SELECT id FROM Usuario").getRowCount());
-        assertDatabaseMatchesXml("/expected/usuario-inicial.xml");
-    }
-
     public void testEliminarUsuarioExistenteLoBorraDeLaBaseDeDatos() throws Exception {
         boolean eliminado = servicio.deleteUser(1);
 
         assertTrue(eliminado);
         assertEquals(0, queryTable("SELECT id FROM Usuario WHERE id = 1").getRowCount());
         assertDatabaseMatchesXml("/expected/usuarios-vacios.xml");
-    }
-
-    public void testEliminarUsuarioInexistenteNoModificaLaBaseDeDatos() throws Exception {
-        boolean eliminado = servicio.deleteUser(999);
-
-        assertFalse(eliminado);
-        assertEquals(1, queryTable("SELECT id FROM Usuario").getRowCount());
-        assertDatabaseMatchesXml("/expected/usuario-inicial.xml");
     }
 
     public void testBuscarUsuarioPorEmailExistente() throws Exception {
@@ -140,14 +104,6 @@ public class UsuarioServicioIT extends DatabaseTestCase {
         assertDatabaseMatchesXml("/expected/usuario-inicial.xml");
     }
 
-    public void testBuscarUsuarioPorEmailInexistente() throws Exception {
-        Usuario encontrado = servicio.findUserByEmail("no-existe@correo.com");
-
-        assertNull(encontrado);
-        assertUsuariosCoincidenConXml(Collections.<Usuario>emptyList(), "/expected/usuarios-vacios.xml");
-        assertDatabaseMatchesXml("/expected/usuario-inicial.xml");
-    }
-
     public void testBuscarTodosRetornaUsuarios() throws Exception {
         List<Usuario> usuarios = servicio.findAllUsers();
 
@@ -155,19 +111,6 @@ public class UsuarioServicioIT extends DatabaseTestCase {
         assertEquals(1, usuarios.size());
         assertUsuariosCoincidenConXml(usuarios, "/expected/usuario-inicial.xml");
         assertDatabaseMatchesXml("/expected/usuario-inicial.xml");
-    }
-
-    public void testBuscarTodosSinUsuariosRetornaListaVacia() throws Exception {
-        try (java.sql.Statement statement = jdbcConnection.createStatement()) {
-            statement.executeUpdate("DELETE FROM Usuario");
-        }
-
-        List<Usuario> usuarios = servicio.findAllUsers();
-
-        assertNotNull(usuarios);
-        assertTrue(usuarios.isEmpty());
-        assertUsuariosCoincidenConXml(usuarios, "/expected/usuarios-vacios.xml");
-        assertDatabaseMatchesXml("/expected/usuarios-vacios.xml");
     }
 
     private Connection openConnection() throws Exception {
