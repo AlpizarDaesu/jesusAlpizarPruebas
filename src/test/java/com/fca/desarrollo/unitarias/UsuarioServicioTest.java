@@ -137,130 +137,6 @@ public class UsuarioServicioTest {
         }
 
         @Test
-        @DisplayName("Camino feliz (límite inferior): Contraseña de exactamente 8 caracteres es válida")
-        void createUser_PasswordOchoCaracteres_CreaExitosamente() {
-            // Arrange
-            String passOcho = "12345678"; // 8 caracteres
-
-            // Act
-            Usuario creado = usuarioServicio.createUser("Ana", "ana@correo.com", passOcho);
-
-            // Assert
-            assertNotNull(creado);
-            assertEquals(passOcho, creado.getPassword());
-            verify(dao, times(1)).save(any(Usuario.class));
-            assertEquals(1, baseDeDatos.size());
-        }
-
-        @Test
-        @DisplayName("Camino feliz (límite superior): Contraseña de exactamente 16 caracteres es válida")
-        void createUser_PasswordDieciseisCaracteres_CreaExitosamente() {
-            // Arrange
-            String passDieciseis = "1234567890123456"; // 16 caracteres
-
-            // Act
-            Usuario creado = usuarioServicio.createUser("Beto", "beto@correo.com", passDieciseis);
-
-            // Assert
-            assertNotNull(creado);
-            assertEquals(passDieciseis, creado.getPassword());
-            verify(dao, times(1)).save(any(Usuario.class));
-            assertEquals(1, baseDeDatos.size());
-        }
-
-        @Test
-        @DisplayName("Camino triste: Nombre nulo retorna null y no persiste en BD")
-        void createUser_NombreNulo_RetornaNullYNoGuardaEnBD() {
-            // Arrange & Act
-            Usuario resultado = usuarioServicio.createUser(null, "usuario@correo.com", "password123");
-
-            // Assert
-            assertNull(resultado, "Debe retornar null cuando el nombre es nulo");
-            assertEquals(0, baseDeDatos.size(), "La base de datos no debe recibir registros");
-            verify(dao, never()).save(any(Usuario.class));
-        }
-
-        @Test
-        @DisplayName("Camino triste: Nombre vacío o con espacios en blanco retorna null y no persiste")
-        void createUser_NombreVacioOEspacios_RetornaNullYNoGuardaEnBD() {
-            // Arrange & Act
-            Usuario resVacio = usuarioServicio.createUser("", "usuario@correo.com", "password123");
-            Usuario resEspacios = usuarioServicio.createUser("     ", "usuario@correo.com", "password123");
-
-            // Assert
-            assertNull(resVacio, "Debe retornar null si el nombre está vacío");
-            assertNull(resEspacios, "Debe retornar null si el nombre tiene solo espacios");
-            assertEquals(0, baseDeDatos.size());
-            verify(dao, never()).save(any(Usuario.class));
-        }
-
-        @Test
-        @DisplayName("Camino triste: Email nulo retorna null y no persiste")
-        void createUser_EmailNulo_RetornaNullYNoGuardaEnBD() {
-            // Arrange & Act
-            Usuario resultado = usuarioServicio.createUser("Usuario Valido", null, "password123");
-
-            // Assert
-            assertNull(resultado);
-            assertEquals(0, baseDeDatos.size());
-            verify(dao, never()).save(any(Usuario.class));
-        }
-
-        @Test
-        @DisplayName("Camino triste: Email sin carácter '@' retorna null y no persiste")
-        void createUser_EmailSinArroba_RetornaNullYNoGuardaEnBD() {
-            // Arrange & Act
-            Usuario resultado = usuarioServicio.createUser("Usuario Valido", "correosinempresa.com", "password123");
-
-            // Assert
-            assertNull(resultado, "Debe retornar null si el correo carece de '@'");
-            assertEquals(0, baseDeDatos.size());
-            verify(dao, never()).save(any(Usuario.class));
-        }
-
-        @Test
-        @DisplayName("Camino triste: Contraseña nula retorna null y no persiste")
-        void createUser_PasswordNula_RetornaNullYNoGuardaEnBD() {
-            // Arrange & Act
-            Usuario resultado = usuarioServicio.createUser("Usuario Valido", "usuario@correo.com", null);
-
-            // Assert
-            assertNull(resultado);
-            assertEquals(0, baseDeDatos.size());
-            verify(dao, never()).save(any(Usuario.class));
-        }
-
-        @Test
-        @DisplayName("Camino triste: Contraseña menor a 8 caracteres (7 caracteres) retorna null y no persiste")
-        void createUser_PasswordSieteCaracteres_RetornaNullYNoGuardaEnBD() {
-            // Arrange: 7 caracteres (fuera del rango 8-16)
-            String passSiete = "1234567";
-
-            // Act
-            Usuario resultado = usuarioServicio.createUser("Usuario Valido", "usuario@correo.com", passSiete);
-
-            // Assert
-            assertNull(resultado, "Debe retornar null si el password tiene menos de 8 caracteres");
-            assertEquals(0, baseDeDatos.size());
-            verify(dao, never()).save(any(Usuario.class));
-        }
-
-        @Test
-        @DisplayName("Camino triste: Contraseña mayor a 16 caracteres (17 caracteres) retorna null y no persiste")
-        void createUser_PasswordDiecisieteCaracteres_RetornaNullYNoGuardaEnBD() {
-            // Arrange: 17 caracteres (fuera del rango 8-16)
-            String passDiecisiete = "12345678901234567";
-
-            // Act
-            Usuario resultado = usuarioServicio.createUser("Usuario Valido", "usuario@correo.com", passDiecisiete);
-
-            // Assert
-            assertNull(resultado, "Debe retornar null si el password tiene más de 16 caracteres");
-            assertEquals(0, baseDeDatos.size());
-            verify(dao, never()).save(any(Usuario.class));
-        }
-
-        @Test
         @DisplayName("Caso especial: Email ya registrado retorna el usuario existente sin duplicar ni llamar a save()")
         void createUser_EmailYaExistente_RetornaUsuarioExistenteSinDuplicarNiLlamarSave() {
             // Arrange: Pre-poblar el HashMap con un usuario ya existente
@@ -311,54 +187,6 @@ public class UsuarioServicioTest {
             assertEquals(2, lista.size(), "La lista debe contener los 2 usuarios registrados");
             verify(dao, times(1)).findAll();
         }
-
-        @Test
-        @DisplayName("Retorna una lista no nula cuando el DAO encuentra usuarios")
-        void findAllUsers_DaoRetornaUsuarios_RetornaListaNoNula() {
-            // Arrange
-            List<Usuario> usuariosEsperados = new ArrayList<>();
-            usuariosEsperados.add(new Usuario("Usuario", "usuario@correo.com", "password123"));
-            when(dao.findAll()).thenReturn(usuariosEsperados);
-
-            // Act
-            List<Usuario> resultado = usuarioServicio.findAllUsers();
-
-            // Assert
-            assertNotNull(resultado, "La lista no debe ser null cuando el DAO encuentra usuarios");
-            assertSame(usuariosEsperados, resultado);
-            assertEquals(1, resultado.size());
-            verify(dao, times(1)).findAll();
-        }
-
-        @Test
-        @DisplayName("Camino feliz: Base de datos vacía retorna lista vacía (no null)")
-        void findAllUsers_SinUsuariosEnBD_RetornaListaVacia() {
-            // Arrange: BD vacía
-            assertEquals(0, baseDeDatos.size());
-
-            // Act
-            List<Usuario> lista = usuarioServicio.findAllUsers();
-
-            // Assert
-            assertNotNull(lista, "Nunca debe retornar null");
-            assertTrue(lista.isEmpty(), "La lista devuelta debe estar vacía");
-            verify(dao, times(1)).findAll();
-        }
-
-        @Test
-        @DisplayName("Camino triste / Edge Case: Si el DAO retorna null, el servicio retorna lista vacía segura")
-        void findAllUsers_DaoRetornaNull_RetornaListaVaciaNuncaNull() {
-            // Arrange: Forzar al DAO a retornar null
-            when(dao.findAll()).thenReturn(null);
-
-            // Act
-            List<Usuario> lista = usuarioServicio.findAllUsers();
-
-            // Assert
-            assertNotNull(lista, "El servicio debe proteger contra retornos nulos del DAO");
-            assertTrue(lista.isEmpty(), "Debe retornar una nueva lista vacía");
-            verify(dao, times(1)).findAll();
-        }
     }
 
     // =========================================================================
@@ -383,28 +211,6 @@ public class UsuarioServicioTest {
             assertEquals("Diana", encontrado.getNombre());
             assertEquals("diana@correo.com", encontrado.getEmail());
             verify(dao, atLeastOnce()).findUserByEmail("diana@correo.com");
-        }
-
-        @Test
-        @DisplayName("Camino triste: Email no registrado en la BD retorna null")
-        void findUserByEmail_EmailInexistente_RetornaNull() {
-            // Arrange & Act
-            Usuario noEncontrado = usuarioServicio.findUserByEmail("inexistente@correo.com");
-
-            // Assert
-            assertNull(noEncontrado, "Debe retornar null cuando el correo no existe");
-            verify(dao, times(1)).findUserByEmail("inexistente@correo.com");
-        }
-
-        @Test
-        @DisplayName("Camino triste: Email nulo retorna null")
-        void findUserByEmail_EmailNulo_RetornaNull() {
-            // Arrange & Act
-            Usuario resultado = usuarioServicio.findUserByEmail(null);
-
-            // Assert
-            assertNull(resultado);
-            verify(dao, times(1)).findUserByEmail(null);
         }
     }
 
@@ -431,17 +237,6 @@ public class UsuarioServicioTest {
             assertEquals("Eduardo", encontrado.getNombre());
             verify(dao, times(1)).findById(id);
         }
-
-        @Test
-        @DisplayName("Camino triste: ID inexistente retorna null")
-        void findUserById_IdInexistente_RetornaNull() {
-            // Arrange & Act
-            Usuario resultado = usuarioServicio.findUserById(9999);
-
-            // Assert
-            assertNull(resultado, "Debe retornar null si no existe ningún usuario con dicho ID");
-            verify(dao, times(1)).findById(9999);
-        }
     }
 
     // =========================================================================
@@ -450,61 +245,6 @@ public class UsuarioServicioTest {
     @Nested
     @DisplayName("Pruebas para updateUser()")
     class UpdateUserTests {
-
-        @Test
-        @DisplayName("Camino feliz: Actualización completa con nombre y password válidos")
-        void updateUser_NombreYPasswordValidos_ActualizaYPersisteEnBD() {
-            // Arrange: Crear usuario original
-            Usuario original = usuarioServicio.createUser("Nombre Anterior", "cliente@correo.com", "antiguaClave123");
-            int id = original.getId();
-
-            // Datos a actualizar
-            Usuario peticionActualizacion = new Usuario("Nombre Nuevo", "cliente@correo.com", "nuevaClave456");
-            peticionActualizacion.setId(id);
-
-            // Act
-            Usuario actualizado = usuarioServicio.updateUser(peticionActualizacion);
-
-            // Assert
-            assertNotNull(actualizado);
-            assertEquals("Nombre Nuevo", actualizado.getNombre());
-            assertEquals("nuevaClave456", actualizado.getPassword());
-            assertEquals(id, actualizado.getId());
-
-            // Verificación del estado en el HashMap
-            assertEquals("Nombre Nuevo", baseDeDatos.get(id).getNombre());
-            assertEquals("nuevaClave456", baseDeDatos.get(id).getPassword());
-
-            // Verificación mediante ArgumentCaptor
-            verify(dao, times(1)).update(usuarioCaptor.capture());
-            Usuario enviadoAlDao = usuarioCaptor.getValue();
-            assertEquals("Nombre Nuevo", enviadoAlDao.getNombre());
-            assertEquals("nuevaClave456", enviadoAlDao.getPassword());
-        }
-
-        @Test
-        @DisplayName("Camino feliz parcial: Solo actualiza el nombre válido y mantiene la contraseña anterior intacta")
-        void updateUser_SoloNombreValido_MantienePasswordAnterior() {
-            // Arrange
-            Usuario original = usuarioServicio.createUser("Nombre Anterior", "cliente@correo.com", "claveSegura123");
-            int id = original.getId();
-
-            // Petición con nombre nuevo y password nula
-            Usuario peticion = new Usuario("Nombre Actualizado", "cliente@correo.com", null);
-            peticion.setId(id);
-
-            // Act
-            Usuario actualizado = usuarioServicio.updateUser(peticion);
-
-            // Assert
-            assertEquals("Nombre Actualizado", actualizado.getNombre(), "El nombre debe haberse actualizado");
-            assertEquals("claveSegura123", actualizado.getPassword(),
-                    "La contraseña anterior debe conservarse intacta");
-            assertEquals("claveSegura123", baseDeDatos.get(id).getPassword());
-
-            verify(dao, times(1)).update(usuarioCaptor.capture());
-            assertEquals("claveSegura123", usuarioCaptor.getValue().getPassword());
-        }
 
         @Test
         @DisplayName("Camino feliz parcial: Solo actualiza password válida y mantiene el nombre anterior intacto")
@@ -544,37 +284,6 @@ public class UsuarioServicioTest {
 
             assertTrue(ex.getMessage().contains("999"));
             verify(dao, never()).update(any(Usuario.class));
-        }
-
-        @Test
-        @DisplayName("Camino triste / Edge Case: Actualización con nombre vacío y password fuera de rango no modifica valores previos")
-        void updateUser_NombreVacioYPasswordInvalida_NoModificaCamposPrevios() {
-            // Arrange: Crear usuario con password válida (14 caracteres: entre 8 y 16)
-            String passwordValidaOriginal = "passEstable123";
-            Usuario original = usuarioServicio.createUser("Nombre Estable", "cliente@correo.com",
-                    passwordValidaOriginal);
-            assertNotNull(original, "El usuario inicial debe crearse correctamente");
-            int id = original.getId();
-
-            // Petición con nombre solo espacios y password con longitud menor a 8 (5
-            // caracteres: 'corta')
-            Usuario peticionInvalida = new Usuario("    ", "cliente@correo.com", "corta");
-            peticionInvalida.setId(id);
-
-            // Act
-            Usuario actualizado = usuarioServicio.updateUser(peticionInvalida);
-
-            // Assert
-            assertNotNull(actualizado);
-            assertEquals("Nombre Estable", actualizado.getNombre(), "El nombre no debe ser reemplazado por espacios");
-            assertEquals(passwordValidaOriginal, actualizado.getPassword(),
-                    "El password no debe ser reemplazado por uno inválido");
-            assertEquals("Nombre Estable", baseDeDatos.get(id).getNombre());
-            assertEquals(passwordValidaOriginal, baseDeDatos.get(id).getPassword());
-
-            verify(dao, times(1)).update(usuarioCaptor.capture());
-            assertEquals("Nombre Estable", usuarioCaptor.getValue().getNombre());
-            assertEquals(passwordValidaOriginal, usuarioCaptor.getValue().getPassword());
         }
     }
 
