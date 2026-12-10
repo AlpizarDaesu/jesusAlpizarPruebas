@@ -4,7 +4,7 @@ jobs:
   build-and-test:
     docker:
       # 1. Contenedor principal con OpenJDK 17 y Maven
-      - image: cimg/openjdk:17.0
+      - image: cimg/openjdk:25.0
         environment:
           # Variables de entorno por si tu DAO lee configuración externa
           DB_HOST: 127.0.0.1
