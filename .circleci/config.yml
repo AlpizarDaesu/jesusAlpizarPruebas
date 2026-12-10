@@ -85,9 +85,6 @@ jobs:
 workflows:
   pipeline-pruebas:
     jobs:
-      - build-and-test:
-          filters:
-            branches:
+      - build-and-test
               
-              only:
-                - circleci-project-setup
+             
