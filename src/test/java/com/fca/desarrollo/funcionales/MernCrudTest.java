@@ -35,7 +35,10 @@ public class MernCrudTest {
     @BeforeEach
     void setUp() {
         EdgeOptions options = new EdgeOptions();
-        options.addArguments("--start-maximized");
+        options.addArguments("--headless=new");
+        options.addArguments("--no-sandbox");
+        options.addArguments("--disable-dev-shm-usage");
+        options.addArguments("--window-size=1920,1080");
 
         // Selenium 4.54.0 incluye Selenium Manager, que gestiona msedgedriver
         // automáticamente

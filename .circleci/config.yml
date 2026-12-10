@@ -1,31 +1,93 @@
-# Use the latest 2.1 version of CircleCI pipeline process engine.
-# See: https://circleci.com/docs/reference/configuration-reference/
 version: 2.1
 
-# Define a job to be invoked later in a workflow.
-# See: https://circleci.com/docs/guides/orchestrate/jobs-steps/#jobs-overview & https://circleci.com/docs/reference/configuration-reference/#jobs
 jobs:
-  say-hello:
-    # Specify the execution environment. You can specify an image from Docker Hub or use one of our convenience images from CircleCI's Developer Hub.
-    # See: https://circleci.com/docs/guides/execute/executor-intro/ & https://circleci.com/docs/reference/configuration-reference/#executor-job
+  build-and-test:
     docker:
-      # Specify the version you desire here
-      # See: https://circleci.com/developer/images/image/cimg/base
-      - image: cimg/base:current
+      # 1. Contenedor principal con OpenJDK 17 y Maven
+      - image: cimg/openjdk:17.0
+        environment:
+          # Variables de entorno por si tu DAO lee configuración externa
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3307
+          DB_NAME: calidadSoftware2024
+          DB_USER: root
+          DB_PASS: 123456
 
-    # Add steps to the job
-    # See: https://circleci.com/docs/guides/orchestrate/jobs-steps/#steps-overview & https://circleci.com/docs/reference/configuration-reference/#steps
+      # 2. Contenedor secundario de MySQL 8 para las pruebas de integración (DbUnit)
+      - image: cimg/mysql:8.0
+        environment:
+          MYSQL_ROOT_PASSWORD: 123456
+          MYSQL_DATABASE: calidadSoftware2024
+          # Ajusta el puerto de MySQL al 3307 si tu DAOUsuarioMySQL tiene ese puerto fijo
+          MYSQL_TCP_PORT: 3307
+
     steps:
-      # Checkout the code as the first step.
+      # Descargar el código de la rama actual
       - checkout
-      - run:
-          name: "Say hello"
-          command: "echo Hello, World!"
 
-# Orchestrate jobs using workflows
-# See: https://circleci.com/docs/guides/orchestrate/workflows/ & https://circleci.com/docs/reference/configuration-reference/#workflows
+      # Instalar cliente de MySQL y Microsoft Edge para ejecutar Selenium en modo headless
+      - run:
+          name: Instalar cliente MySQL y Microsoft Edge (Headless)
+          command: |
+            sudo apt-get update
+            sudo apt-get install -y default-mysql-client curl gnupg
+            curl -fSsL https://packages.microsoft.com/keys/microsoft.asc | sudo gpg --dearmor -o /usr/share/keyrings/microsoft-edge.gpg
+            echo "deb [arch=amd64 signed-by=/usr/share/keyrings/microsoft-edge.gpg] https://packages.microsoft.com/repos/edge stable main" | sudo tee /etc/apt/sources.list.d/microsoft-edge.list
+            sudo apt-get update
+            sudo apt-get install -y microsoft-edge-stable
+
+      # Esperar a que MySQL en Docker esté listo y cargar tu archivo schema.sql
+      - run:
+          name: Inicializar esquema de base de datos en MySQL
+          command: |
+            for i in $(seq 1 30); do
+              mysqladmin ping -h 127.0.0.1 -P 3307 -u root -p123456 --silent && break
+              sleep 2
+            done
+            mysql -h 127.0.0.1 -P 3307 -u root -p123456 calidadSoftware2024 < src/test/resources/schema.sql
+
+      # Compilar el proyecto y descargar dependencias sin ejecutar aún ningún test
+      - run:
+          name: Compilar proyecto con Maven
+          command: mvn test-compile
+
+      # -----------------------------------------------------------------------
+      # PASO 1: Ejecución de las 9 pruebas unitarias del CRUD (Mockito)
+      # Se filtra exclusivamente UsuarioServicioTest para no ejecutar AppTest ni LoginServiceTest
+      # -----------------------------------------------------------------------
+      - run:
+          name: "Ejecutando pruebas unitarias"
+          command: mvn test -Dtest=UsuarioServicioTest
+
+      # -----------------------------------------------------------------------
+      # PASO 2: Ejecución de las 5 pruebas de integración (DbUnit)
+      # Se filtra exclusivamente UsuarioServicioIT contra el servicio MySQL en Docker
+      # -----------------------------------------------------------------------
+      - run:
+          name: "Ejecutando pruebas de integracion"
+          command: mvn test -Dtest=UsuarioServicioIT
+
+      # -----------------------------------------------------------------------
+      # PASO 3: Ejecución de las 6 pruebas funcionales (Selenium en modo headless)
+      # Se filtra exclusivamente MernCrudTest
+      # -----------------------------------------------------------------------
+      - run:
+          name: "Ejecutando pruebas funcionales"
+          command: mvn test -Dtest=MernCrudTest
+
+      # -----------------------------------------------------------------------
+      # PASO 4: Habilitar el tab "Tests" en CircleCI
+      # Maven Surefire guarda automáticamente los reportes XML en target/surefire-reports
+      # -----------------------------------------------------------------------
+      - store_test_results:
+          path: target/surefire-reports
+
 workflows:
-  say-hello-workflow: # This is the name of the workflow, feel free to change it to better match your workflow.
-    # Inside the workflow, you define the jobs you want to run.
+  pipeline-pruebas:
     jobs:
-      - say-hello
+      - build-and-test:
+          filters:
+            branches:
+              
+              ignore:
+                - main
