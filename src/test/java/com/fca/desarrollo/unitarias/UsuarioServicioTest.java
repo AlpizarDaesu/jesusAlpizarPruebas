@@ -140,7 +140,7 @@ public class UsuarioServicioTest {
         @DisplayName("Caso especial: Email ya registrado retorna el usuario existente sin duplicar ni llamar a save()")
         void createUser_EmailYaExistente_RetornaUsuarioExistenteSinDuplicarNiLlamarSave() {
             // Arrange: Pre-poblar el HashMap con un usuario ya existente
-            Usuario original = new Usuario("Original", "repetido@correo.com", "passwordOriginal123");
+            Usuario original = new Usuario("Original12345asda1231", "repetido@correo.com", "passwordOriginal123");
             original.setId(5);
             baseDeDatos.put(5, original);
             int cantidadInicial = baseDeDatos.size();
