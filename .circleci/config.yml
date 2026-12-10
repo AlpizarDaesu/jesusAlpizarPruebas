@@ -89,5 +89,5 @@ workflows:
           filters:
             branches:
               
-              ignore:
-                - main
+              only:
+                - circleci-project-setup
